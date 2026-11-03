@@ -83,5 +83,9 @@ Passes beyond the end of the published observation plan are projected on the sam
   every 6 hours so the app makes no live catalog queries
 - ASF SearchAPI for processing dates (latency)
 
+## Usage counts
+The site uses [GoatCounter](https://www.goatcounter.com) to count visits and lookups
+anonymously: no cookies and no personal data. The map position in the URL is not sent.
+
 ## License
 MIT, see [LICENSE](LICENSE). Third-party libraries in `web/vendor/` keep their own licences.

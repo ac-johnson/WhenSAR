@@ -50,6 +50,15 @@ const s1MetaP = fetch("data/s1_plan_meta.json").then((r) => r.json()).catch(() =
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
+// Anonymous usage counts (GoatCounter): event names only, never the coordinates. The
+// script loads async, so an early event waits for it; blocked or offline, nothing is sent.
+function track(path) {
+  const send = () => window.goatcounter?.count?.({ path, event: true });
+  if (window.goatcounter?.count) send();
+  else document.querySelector("script[data-goatcounter]")?.addEventListener("load", send, { once: true });
+}
+window.addEventListener("appinstalled", () => track("install"));
+
 const map = new maplibregl.Map({
   container: "map",
   style: "https://tiles.openfreemap.org/styles/positron",
@@ -192,6 +201,7 @@ $("panel-head").addEventListener("click", (e) => {
 // covers the button so a tap opens the phone's own picker; desktop browsers need showPicker().
 function setFromDate(day) {
   state.fromDate = day || null;
+  if (day) track("plan-date");
   if (state.point) select(state.point.lon, state.point.lat, false);
 }
 $("date-input").addEventListener("click", (e) => {
@@ -297,6 +307,7 @@ async function select(lon, lat, fly = false, updateHistory = true) {
   state.controller?.abort();
   state.controller = new AbortController();
   const mission = state.mission;
+  track(`lookup/${mission}`);
   const t0 = performance.now();
   const now = Date.now();
   // Offline (or the data files unreachable): fall back to a saved copy of this site
