@@ -2,7 +2,7 @@ import { framesAt } from "./lib/plan.js";
 import { framePasses, nextIndex, countdown } from "./lib/passes.js";
 import { describeMode, describeFileMode, planBandwidths, fileBandwidths, sameBandwidths } from "./lib/modes.js";
 import { zoneAt, fmtLocal, fmtDate, fmtUTC, fmtRange, dayString, zonedMidnight } from "./lib/timefmt.js";
-import { acquisitions, productDates, browseURL, vertexLink, PRODUCTS } from "./lib/history.js";
+import { acquisitions, productDates, browseURL, provisional, vertexLink, PRODUCTS } from "./lib/history.js";
 import { loadSites, findSite, siteData, saveSite, refreshSite, removeSite } from "./lib/sites.js";
 import { buildTracks, s1Products, dispForTrack, describePol, s1VertexLink, s1Repeat, expectedSlots, productShare, HYP3_URL } from "./lib/s1.js";
 import { featuresAt } from "./lib/plan.js";
@@ -587,7 +587,7 @@ function historySection(c, zone) {
       <span class="k">Mode</span><span>${esc(describeFileMode(last.mode, last.pol))}${last.fullFrame ? "" : " · partial frame"}</span>
       <span class="k">Regularity</span><span>${got} of ${planned.length} planned passes since ${fmtDate(since, zone)}</span>
     </div>
-    ${c.p.latest_rslc ? `<img class="browse" src="${esc(browseURL(c.p.latest_rslc))}" alt="Latest browse image" loading="lazy">` : ""}
+    ${c.p.latest_rslc ? `<img class="browse" src="${esc(browseURL(c.p.latest_rslc, c.p))}" alt="Latest browse image" loading="lazy">` : ""}
     <div class="upcoming" style="margin-top:6px">${acq.slice(0, 8).map((a) => `<span class="chip" title="${esc(describeFileMode(a.mode, a.pol))}">${fmtDate(a.start, zone)}</span>`).join("")}</div>
     ${vertex}</div>`;
 }
@@ -614,10 +614,12 @@ function productsSection(c, zone) {
   const made = PRODUCTS.filter((p) => byProduct[p] > 0);
   const none = PRODUCTS.filter((p) => byProduct[p] === 0);
   if (!made.length) return `${head}<span class="sub">No products from the ${span}.</span></div>`;
+  const prov = provisional(c.p).filter((p) => made.includes(p));
   return `${head}
     <div class="sub" style="margin-bottom:6px">Share of ${span}</div>
-    <div class="freq">${made.map((p) => `<span class="k">${p}</span><span class="bar"><span style="width:${byProduct[p]}%"></span></span><span class="pct">${byProduct[p]}%</span>`).join("")}</div>
-    ${none.length ? `<div class="sub" style="margin-top:6px">None: ${none.join(", ")}</div>` : ""}</div>`;
+    <div class="freq">${made.map((p) => `<span class="k">${p}${prov.includes(p) ? "*" : ""}</span><span class="bar"><span style="width:${byProduct[p]}%"></span></span><span class="pct">${byProduct[p]}%</span>`).join("")}</div>
+    ${none.length ? `<div class="sub" style="margin-top:6px">None: ${none.join(", ")}</div>` : ""}
+    ${prov.length ? `<div class="sub" style="margin-top:6px">* Provisional: the latest ${prov.join(", ")} here ${prov.length > 1 ? "are" : "is"} not yet validated.</div>` : ""}</div>`;
 }
 
 // ---- Sentinel-1 ----

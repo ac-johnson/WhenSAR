@@ -17,7 +17,7 @@ from pathlib import Path
 import geopandas as gpd
 
 import http_session as http
-from granule_index import CACHE as GRANULE_INDEX, frame_key, frame_summary
+from granule_index import CACHE as GRANULE_INDEX, frame_key, frame_summary, load_cache
 
 ROP_LAYER = (
     "https://services7.arcgis.com/WSiUmUhlFx4CtMBB/arcgis/rest/services/"
@@ -125,7 +125,7 @@ def main():
     session = http.session()
     info = layer_info(session)
     raw = fetch_features(session)
-    cache = json.loads(GRANULE_INDEX.read_text()) if GRANULE_INDEX.exists() else {}
+    cache = load_cache() if GRANULE_INDEX.exists() else {}
     if not cache.get("frames"):
         sys.exit(f"{GRANULE_INDEX} missing or empty; run granule_index.py first")
     rows = [normalize(f, cache["frames"]) for f in raw if f.get("geometry")]

@@ -20,4 +20,6 @@ def session():
     s = requests.Session()
     s.mount("https://", HTTPAdapter(max_retries=retry))
     s.headers["User-Agent"] = "WhenSAR (https://github.com/ac-johnson/WhenSAR)"
+    # Lets CMR operations see this client's traffic (https://cmr.earthdata.nasa.gov/search/site/docs/search/api.html)
+    s.headers["Client-Id"] = "WhenSAR"
     return s

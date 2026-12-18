@@ -3,8 +3,11 @@
 Samples granules acquired 7-13 days ago (old enough that almost all have been processed,
 so slow ones aren't censored), one day at a time to keep ASF queries small.
 
+The sample window moves once a day, so the result is cached (pipeline/cache) and the
+other scheduled runs that day reuse it instead of querying ASF and CMR again.
+
 Writes web/data/nisar_latency.json: {"GUNW": {"p50": 52.1, "p90": 77.0, "n": 600}, ...} (hours)
-Usage: python pipeline/latency_stats.py
+Usage: python pipeline/latency_stats.py [--force]
 """
 
 import argparse
@@ -27,13 +30,15 @@ S1_COLLECTIONS = {
 }
 PRODUCTS = ["L0B", "RSLC", "GSLC", "GCOV", "GUNW"]
 PER_DAY = 100
+UR_DAYS = 29  # ASF keeps Urgent Response products 30 days
+CACHE = Path(__file__).resolve().parent / "cache" / "nisar_latency.json"
 
 
 def _ts(s):
     return datetime.fromisoformat(s.replace("Z", "+00:00"))
 
 
-def sample(session, product, day, pipeline):
+def sample(session, product, day, pipeline, days=1, limit=PER_DAY):
     r = session.get(
         ASF_SEARCH,
         params={
@@ -41,8 +46,8 @@ def sample(session, product, day, pipeline):
             "processingLevel": product,
             "productionConfiguration": pipeline,
             "start": f"{day:%Y-%m-%dT00:00:00Z}",
-            "end": f"{day + timedelta(days=1):%Y-%m-%dT00:00:00Z}",
-            "maxResults": PER_DAY,
+            "end": f"{day + timedelta(days=days):%Y-%m-%dT00:00:00Z}",
+            "maxResults": limit,
             "output": "geojson",
         },
         timeout=120,
@@ -94,10 +99,19 @@ def summarize(hours):
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--out", type=Path, default=Path(__file__).resolve().parent.parent / "web" / "data")
+    ap.add_argument("--force", action="store_true", help="measure again even if today's result is cached")
     args = ap.parse_args()
 
-    session = http.session()
     today = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    args.out.mkdir(parents=True, exist_ok=True)
+    if not args.force and CACHE.exists():
+        cached = json.loads(CACHE.read_text())
+        if cached.get("generated_utc", "")[:10] == f"{today:%Y-%m-%d}":
+            (args.out / "nisar_latency.json").write_text(CACHE.read_text())
+            print(f"Reusing today's measurement from {CACHE}")
+            return
+
+    session = http.session()
     result = {"source": f"measured {today - timedelta(days=13):%b %d}–{today - timedelta(days=7):%b %d}"}
 
     for product in PRODUCTS:
@@ -107,11 +121,10 @@ def main():
         result[product] = summarize(hours)
         print(product, result[product])
 
-    # Urgent Response products are rare and kept 30 days; report them if any exist
+    # Urgent Response products are rare and kept 30 days; report them if any exist. One query
+    # covers the whole period (a few hundred granules)
     for product in ["GCOV", "GUNW"]:
-        hours = []
-        for back in range(1, 30):
-            hours += latencies(sample(session, product, today - timedelta(days=back), "UR"))
+        hours = latencies(sample(session, product, today - timedelta(days=UR_DAYS), "UR", days=UR_DAYS, limit=2000))
         result[f"UR_{product}"] = summarize(hours) if len(hours) >= 10 else ({"n": len(hours)} if hours else None)
         print("UR", product, result[f"UR_{product}"])
 
@@ -121,8 +134,10 @@ def main():
         print(key, result[key])
 
     result["generated_utc"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / "nisar_latency.json").write_text(json.dumps(result, indent=2))
+    text = json.dumps(result, indent=2)
+    (args.out / "nisar_latency.json").write_text(text)
+    CACHE.parent.mkdir(exist_ok=True)
+    CACHE.write_text(text)
 
 
 if __name__ == "__main__":

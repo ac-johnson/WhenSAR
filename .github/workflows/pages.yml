@@ -34,8 +34,8 @@ jobs:
         uses: actions/cache@v4
         with:
           path: pipeline/cache
-          # NISAR granule index + Sentinel-1 scene index. A cache miss triggers one-time
-          # backfills (~20 + ~25 min); later runs are incremental
+          # NISAR granule index, Sentinel-1 scene index and the day's latency measurement.
+          # A cache miss triggers one-time backfills (~20 + ~25 min); later runs are incremental
           key: granule-index-v1-${{ github.run_id }}
           restore-keys: granule-index-v1-
 

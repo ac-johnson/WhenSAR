@@ -40,6 +40,9 @@ HTTP range requests. `python tests/browser_smoke.py` screenshots a few test poin
   behind a toggle; standard products (corrected orbit) stay the main estimate.
 - "Products · last 90 days" = share of planned passes that produced each product type
   (passes still within normal processing time are excluded).
+- Products come from ASF's validated (`*_V1`) collections, with the earlier provisional
+  collections filling acquisitions not yet reprocessed. SME2 is still provisional only.
+  A product whose latest granule at the frame is provisional is marked `*`.
 
 ## Planning for a later date
 The calendar button on a location picks a day up to a year ahead. A first card then lists
@@ -80,8 +83,13 @@ Passes beyond the end of the published observation plan are projected on the sam
 ## Data sources (all public, no login)
 - NISAR Reference Observation Plan (ASF ArcGIS feature service)
 - NASA CMR for acquisition history, frame start times and product frequency, precomputed
-  every 6 hours so the app makes no live catalog queries
-- ASF SearchAPI for processing dates (latency)
+  every 6 hours so the app makes no live catalog queries for NISAR (Sentinel-1 mode makes
+  three small CMR queries per lookup, for OPERA / ARIA products)
+- ASF SearchAPI for processing dates (latency), measured once a day
+
+The pipeline sends `Client-Id: WhenSAR` and makes one request at a time, retrying with
+CMR's `Retry-After` on HTTP 429 (CMR now rate-shapes heavy traffic). A normal 6-hour run
+makes about 17 CMR and 15 ASF requests; the daily latency measurement adds 8 CMR and 37 ASF.
 
 ## Usage counts
 The site uses [GoatCounter](https://www.goatcounter.com) to count visits and lookups

@@ -26,8 +26,16 @@ export function productDates(props, acq) {
   return out;
 }
 
-export const browseURL = (name) =>
-  `https://nisar.asf.earthdatacloud.nasa.gov/BROWSE/NISAR_L1_RSLC_PROVISIONAL_V1/${name}/${name}_LATLON_thumbnail.png`;
+// Product types whose latest granule at this frame is provisional rather than validated.
+// Frame data saved before validated products existed has no such field: all provisional.
+export const provisional = (props) =>
+  props.provisional === undefined ? PRODUCTS : (props.provisional || "").split(",").filter(Boolean);
+
+// Browse images sit under the collection the granule is in (see pipeline/granule_index.py)
+export const browseURL = (name, props) => {
+  const coll = provisional(props).includes("RSLC") ? "NISAR_L1_RSLC_PROVISIONAL_V1" : "NISAR_L1_RSLC_V1";
+  return `https://nisar.asf.earthdatacloud.nasa.gov/BROWSE/${coll}/${name}/${name}_LATLON_thumbnail.png`;
+};
 
 // Vertex geographic search for this track/frame: lists every product type there
 export function vertexLink(track, frame, lon, lat) {
